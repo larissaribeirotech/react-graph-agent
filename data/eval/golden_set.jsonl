@@ -1,0 +1,22 @@
+{"pergunta": "Qual o prazo de garantia de uma placa de vídeo?", "relevantes": [{"fonte": "politica-garantia.md", "secao": "Garantia contratual"}]}
+{"pergunta": "Posso devolver um produto só porque me arrependi da compra?", "relevantes": [{"fonte": "politica-trocas-devolucoes.md", "secao": "Direito de arrependimento"}]}
+{"pergunta": "Quanto tempo a loja tem para resolver um defeito depois de receber o produto?", "relevantes": [{"fonte": "politica-garantia.md", "secao": "Prazos de análise"}]}
+{"pergunta": "Pino torto no soquete anula a garantia?", "relevantes": [{"fonte": "politica-garantia.md", "secao": "Pinos tortos"}, {"fonte": "politica-garantia.md", "secao": "O que a garantia não cobre"}]}
+{"pergunta": "Em quanto tempo o estorno aparece no cartão de crédito?", "relevantes": [{"fonte": "politica-trocas-devolucoes.md", "secao": "Reembolso"}]}
+{"pergunta": "O frete é grátis?", "relevantes": [{"fonte": "politica-entrega-frete.md", "secao": "Custo do frete"}]}
+{"pergunta": "Até que horas preciso fechar o pedido para ele sair no mesmo dia?", "relevantes": [{"fonte": "politica-entrega-frete.md", "secao": "Separação"}]}
+{"pergunta": "A caixa chegou amassada, o que eu faço?", "relevantes": [{"fonte": "politica-entrega-frete.md", "secao": "Conferência na entrega"}]}
+{"pergunta": "O Ryzen 7 7700X funciona com memória DDR4?", "relevantes": [{"fonte": "guia-plataforma-am5.md", "secao": "Memória RAM na plataforma AM5"}]}
+{"pergunta": "Por que o computador fica com a tela preta vários minutos no primeiro boot?", "relevantes": [{"fonte": "guia-plataforma-am5.md", "secao": "Primeiro boot demorado"}, {"fonte": "faq-montagem-pc.md", "secao": "não dá vídeo"}]}
+{"pergunta": "Como faço a memória rodar na velocidade anunciada?", "relevantes": [{"fonte": "guia-plataforma-am5.md", "secao": "perfis EXPO"}, {"fonte": "faq-montagem-pc.md", "secao": "velocidade total da memória"}]}
+{"pergunta": "O que significa o F no nome do i5-13400F?", "relevantes": [{"fonte": "guia-plataforma-intel-lga1700.md", "secao": "Processadores LGA1700"}]}
+{"pergunta": "A placa Prime B760M-A D4 aceita DDR5?", "relevantes": [{"fonte": "guia-plataforma-intel-lga1700.md", "secao": "DDR4 ou DDR5"}]}
+{"pergunta": "Qual fonte devo usar com uma RX 7800 XT?", "relevantes": [{"fonte": "guia-placas-de-video-e-fontes.md", "secao": "Dimensionando a fonte"}]}
+{"pergunta": "Qual a diferença entre uma fonte Bronze e uma Gold?", "relevantes": [{"fonte": "guia-placas-de-video-e-fontes.md", "secao": "Certificação 80 Plus"}]}
+{"pergunta": "Quanta pasta térmica devo passar no processador?", "relevantes": [{"fonte": "guia-refrigeracao.md", "secao": "Quantidade"}]}
+{"pergunta": "Acabei de montar o PC e o processador está esquentando demais, o que pode ser?", "relevantes": [{"fonte": "guia-refrigeracao.md", "secao": "Película protetora"}, {"fonte": "guia-refrigeracao.md", "secao": "Temperaturas de referência"}, {"fonte": "faq-montagem-pc.md", "secao": "reinicia sozinho"}]}
+{"pergunta": "Um SSD PCIe 4.0 funciona num slot PCIe 3.0?", "relevantes": [{"fonte": "guia-armazenamento-nvme.md", "secao": "PCIe 3.0 versus 4.0"}]}
+{"pergunta": "Instalei o SSD novo mas ele não aparece no Windows", "relevantes": [{"fonte": "guia-armazenamento-nvme.md", "secao": "Configuração após a instalação"}]}
+{"pergunta": "A loja monta o computador para mim?", "relevantes": [{"fonte": "faq-montagem-pc.md", "secao": "Montagem pela loja"}]}
+{"pergunta": "Dá para colocar meu Ryzen 5 5600 numa placa B650?", "relevantes": [{"fonte": "guia-plataforma-am4.md", "secao": "Atualizando de AM4 para AM5"}, {"fonte": "guia-plataforma-am5.md", "secao": "Placas-mãe compatíveis"}]}
+{"pergunta": "Como tiro o cooler sem arrancar o processador junto?", "relevantes": [{"fonte": "guia-plataforma-am4.md", "secao": "Dica para remover o cooler"}]}
