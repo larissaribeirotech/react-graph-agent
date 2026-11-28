@@ -2,29 +2,33 @@
 
 Assistente de IA para uma loja de componentes de hardware. É um **agente ReAct com tool calling** que decide sozinho se consulta a **documentação da loja (RAG híbrido)**, o **grafo de produtos (Neo4j)** ou a **API de negócio (FastAPI)**, e fundamenta cada resposta em uma fonte verificável. Roda **100% local**, com um LLM open-source na GPU via **Ollama**.
 
-![Status](https://img.shields.io/badge/status-em%20desenvolvimento-orange)
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+[![CI](https://github.com/larissaribeirotech/react-graph-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/larissaribeirotech/react-graph-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.11%20|%203.13-3776AB?logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-agent-1C3C3C)
 ![Neo4j](https://img.shields.io/badge/Neo4j-5.26-008CC1?logo=neo4j&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST-009688?logo=fastapi&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-local%20LLM-000000)
+![Ollama](https://img.shields.io/badge/Ollama-qwen3%208B-000000)
 
-> 🚧 **Projeto em construção, em etapas incrementais.** ✅ **Etapas 1 a 4 concluídas:** knowledge graph, pipeline de ingestão e RAG híbrido com respostas citadas e avaliação. ⏭️ **Próximas:** API REST e o agente ReAct. Detalhes no [Roadmap](#-roadmap).
+> ✅ **v1.0: as 7 etapas do [Roadmap](#-roadmap) estão concluídas.** Inclui avaliação do retrieval, cenários de validação do agente com o LLM real e uma revisão de segurança automatizada.
 
 ---
 
 ## 📌 Sumário
 
 - [O problema](#-o-problema)
-- [A solução](#-a-solução)
+- [O que o agente faz](#-o-que-o-agente-faz)
+- [Demonstração](#-demonstração)
 - [Arquitetura](#-arquitetura)
 - [Stack](#-stack)
 - [Decisões técnicas](#-decisões-técnicas)
-- [Roadmap](#-roadmap)
+- [Componentes](#-componentes)
 - [Estrutura do projeto](#-estrutura-do-projeto)
 - [Como executar](#-como-executar)
 - [Qualidade e avaliação](#-qualidade-e-avaliação)
 - [Segurança](#-segurança)
+- [Automação com Claude Code](#-automação-com-claude-code)
+- [Roadmap](#-roadmap)
+- [Limitações e próximos passos](#-limitações-e-próximos-passos)
 - [Autoria](#-autoria)
 
 ---
@@ -39,38 +43,73 @@ Clientes de uma loja de hardware fazem perguntas que exigem **três tipos difere
 | "Quais memórias são compatíveis com a placa-mãe B650?" | Relações entre entidades | **Knowledge Graph** |
 | "Tem em estoque? Fecha 2 unidades pra mim." | Estado transacional | **API REST** |
 
-Um chatbot apoiado só no LLM **alucina** preços, estoques e compatibilidades. Um RAG tradicional cobre apenas o primeiro tipo.
+Um chatbot apoiado só no LLM **alucina** preços, estoques e compatibilidades. Sem acesso aos dados da loja, o modelo usado aqui afirmou que AM5 é "um tipo de interface de memória", quando na verdade é um soquete de CPU. Um RAG tradicional cobre apenas o primeiro tipo de pergunta.
 
-## 💡 A solução
+## 💡 O que o agente faz
 
-Um agente que **raciocina, escolhe a ferramenta certa, observa o resultado e repete** até ter evidência suficiente para responder, seguindo o padrão **ReAct (Thought → Action → Observation)**.
+Segue o padrão **ReAct (Thought → Action → Observation)**: raciocina, escolhe a ferramenta certa, observa o resultado e repete até ter evidência suficiente para responder.
 
-**Já funciona:**
-- 🔎 Responder dúvidas técnicas e de políticas **com citação do documento e da seção**
-- 🧩 Resolver compatibilidade (CPU ↔ soquete ↔ placa-mãe ↔ memória, cooler × TDP, fonte × GPU) percorrendo o grafo
-- 🚫 Responder "não sei" quando a documentação não tem a informação, em vez de inventar
+- 🔎 Responde dúvidas técnicas e de políticas **com citação do documento e da seção**
+- 🧩 Resolve compatibilidade percorrendo o grafo: CPU ↔ soquete ↔ placa-mãe ↔ memória, cooler × TDP e fonte × GPU
+- 📦 Consulta preço e estoque e cria ou consulta pedidos via API
+- 🔗 Combina fontes em vários ciclos (ex.: "memória compatível com a B650 **que tenha em estoque**")
+- ✋ **Pede confirmação humana** antes de qualquer ação que altera dados
+- 🚫 Recusa o que está fora do escopo e diz "não encontrei" em vez de inventar
 
-**Próximas etapas:**
-- 📦 Consultar preço e estoque, além de criar e consultar pedidos via API
-- 🤖 Agente que escolhe sozinho entre documentação, grafo e API, combinando fontes em múltiplos ciclos
-- ✋ **Pedir confirmação humana** antes de qualquer ação com efeito colateral
+## 🎬 Demonstração
+
+Trace real do chat (`python -m src.cli --pensar`):
+
+```text
+Você: Quanto custa o RX 7600?
+  [Thought] ...I need to find the SKU for the RX 7600 using buscar_produto...
+  [Action] buscar_produto({'termo': 'RX 7600'})
+  [Observation] [{"sku":"GPU-SAPP-RX7600","nome":"Sapphire Pulse Radeon RX 7600 8GB",...}]
+  [Thought] ...Now I need to check the price and stock using consultar_preco_estoque...
+  [Action] consultar_preco_estoque({'sku': 'GPU-SAPP-RX7600'})
+  [Observation] {"sku":"GPU-SAPP-RX7600","preco_formatado":"R$ 1.799,90","estoque":5,...}
+
+HardwareBot: O modelo Sapphire Pulse Radeon RX 7600 8GB custa R$ 1.799,90 e está
+disponível com 5 unidades em estoque.
+Fontes: sistema de estoque
+```
+
+Aprovação humana antes de uma escrita (`scripts/demo_agente.py`):
+
+```text
+Você: Quero comprar 1 cooler DeepCool AK400.
+  [Action] buscar_produto({'termo': 'DeepCool AK400'})
+  [Action] consultar_preco_estoque({'sku': 'COOL-DEEP-AK400'})
+  [Action] criar_pedido({'itens': [{'quantidade': 1, 'sku': 'COOL-DEEP-AK400'}]})
+
+⚠️  O agente quer executar uma ação que altera dados:
+   Criar pedido com os itens:
+     - 1x COOL-DEEP-AK400
+   Confirmar? [s/N] n
+  [Observation] AÇÃO NÃO EXECUTADA: o cliente NÃO autorizou esta operação...
+
+HardwareBot: O pedido para 1 unidade de DeepCool AK400 não foi autorizado.
+Deseja revisar algo ou alterar a quantidade?
+```
 
 ## 🏗 Arquitetura
 
 ```mermaid
 flowchart TB
-    U([Usuário]) --> A
+    U([Usuário · CLI]) --> A
 
     subgraph AGENTE["Agente ReAct · LangGraph"]
-        A[Nó agente<br/>LLM + tools] -->|tool_calls| T[Nó tools]
+        A[agente<br/>LLM + tools] -->|tool_calls| T[ferramentas]
+        A -->|ação sensível| H{{aprovacao<br/>humana}}
+        H --> T
         T -->|observations| A
     end
 
-    A <--> LLM[(Ollama · LLM local)]
+    A <--> LLM[(Ollama · qwen3:8b · GPU)]
 
-    T --> RAG[RAG híbrido<br/>vetor + full-text + RRF]
-    T --> GQ[Consultas ao grafo<br/>Cypher parametrizado]
-    T --> HTTP[Cliente HTTP]
+    T --> RAG[buscar_documentacao<br/>vetor + full-text + RRF]
+    T --> GQ[tools do grafo<br/>Cypher pré-definido]
+    T --> HTTP[tools da API<br/>httpx]
 
     subgraph NEO["Neo4j"]
         KG[(Grafo de produtos)]
@@ -79,22 +118,27 @@ flowchart TB
     end
 
     RAG --> CH
-    RAG <--> EMB[(Ollama · embeddings)]
+    RAG <--> EMB[(Ollama · nomic-embed-text)]
     GQ --> KG
     HTTP --> API[FastAPI] --> DB[(SQLite)]
 ```
 
-**Princípio central:** o **grafo** guarda o que é verdade sobre o mundo (estável e relacional), a **API** guarda o que acontece no negócio (mutável e transacional) e os **documentos** guardam o que está escrito (não estruturado). O `sku` dos produtos é a chave que integra as três fontes.
+**Princípio central:**
+- o **grafo** guarda o que é verdade sobre o mundo (estável e relacional);
+- a **API** guarda o que acontece no negócio (mutável e transacional);
+- os **documentos** guardam o que está escrito (não estruturado).
+
+O `sku` dos produtos é a chave que integra as três fontes.
 
 ### Pipelines de RAG
 
 ```mermaid
 flowchart LR
     subgraph Ingestão
-        D[Documentos .md] --> C1[Chunking por<br/>cabeçalho] --> C2[Chunking<br/>recursivo] --> E[Embeddings] --> N[(Neo4j<br/>vetor + full-text)]
+        D[Documentos .md] --> C1[Chunking por<br/>cabeçalho] --> C2[Chunking<br/>recursivo] --> L[Ligação<br/>chunk → produto] --> E[Embeddings] --> N[(Neo4j<br/>vetor + full-text)]
     end
     subgraph Busca e resposta
-        Q[Pergunta] --> H[Busca híbrida<br/>+ fusão RRF] --> X[Expansão<br/>no grafo] --> P[Prompt com<br/>contexto] --> R[Resposta<br/>+ fontes]
+        Q[Pergunta] --> H[Busca híbrida<br/>+ fusão RRF] --> X[Expansão<br/>no grafo] --> P[Contexto<br/>delimitado] --> R[Resposta<br/>+ fontes]
     end
     N -.-> H
 ```
@@ -103,68 +147,101 @@ flowchart LR
 
 | Camada | Tecnologia |
 |---|---|
-| Linguagem | Python 3.11+ (tipagem estática) |
+| Linguagem | Python 3.11+ (tipagem estática, `mypy --strict`) |
 | LLM e embeddings | Ollama (`qwen3:8b`, `nomic-embed-text`) via `langchain-ollama` |
-| Orquestração do agente | LangChain + LangGraph |
+| Orquestração do agente | LangGraph (grafo de estados, checkpointer, `interrupt`) + LangChain Core |
 | Knowledge graph e vector store | Neo4j 5.26 (Docker) via driver oficial `neo4j` |
 | API de negócio | FastAPI + Pydantic + SQLAlchemy 2.0 + SQLite |
 | Configuração | pydantic-settings + `.env` |
-| Qualidade | pytest + pytest-cov, ruff, mypy (strict) |
-| Dev tooling | Claude Code (subagent de segurança + skill de testes/docs) |
+| Qualidade | pytest + pytest-cov, ruff, mypy, GitHub Actions |
+| Dev tooling | Claude Code: subagent de segurança + skill de testes e documentação |
 
 ## 🧠 Decisões técnicas
 
 | Decisão | Motivo |
 |---|---|
-| **ReAct com tool calling nativo (LangGraph)** | As ações chegam como JSON validado por schema; o loop explícito dá controle de recursão e permite aprovação humana |
-| **Neo4j como grafo *e* vector store** | Um único banco: o trecho recuperado já está ligado aos produtos que menciona, o que habilita o GraphRAG |
-| **Busca híbrida com Reciprocal Rank Fusion** | Embeddings capturam significado, mas erram termos exatos (SKUs, modelos); o full-text cobre esse ponto cego |
-| **Chunking estrutural + recursivo** | Trechos coesos por assunto e citação precisa da seção de origem |
-| **Cypher parametrizado em vez de text-to-Cypher** | Elimina injeção e alucinação de schema; comportamento determinístico e testável |
+| **Grafo ReAct explícito no LangGraph** | Controle do fluxo: nó de aprovação humana, guarda de encadeamento, limite de recursão e erros convertidos em Observation |
+| **Aprovação humana no código, não no prompt** | O LLM não consegue pular o nó de aprovação, porque o roteamento é determinístico |
+| **Uma ferramenta por vez quando há dependência** | Impede o modelo de "adivinhar" um SKU antes de recebê-lo (comportamento observado e corrigido) |
+| **Neo4j como grafo *e* vector store** | O trecho recuperado já está ligado aos produtos que menciona, o que habilita o GraphRAG |
+| **Busca híbrida com Reciprocal Rank Fusion** | Embeddings capturam significado, mas erram termos exatos (SKUs, modelos); o full-text cobre esse ponto |
+| **Cypher pré-definido em vez de text-to-Cypher** | Elimina injeção e alucinação de schema; o LLM só escolhe a consulta e o parâmetro |
 | **API como serviço independente** | O agente consome um contrato HTTP, como faria com um ERP real |
+| **Débito de estoque com UPDATE condicional** | Verificar e debitar num único comando atômico evita vender a mesma unidade duas vezes |
 | **Seed e ingestão idempotentes** | Reexecução segura; reingestão incremental por hash de conteúdo |
-| **LLM local com camada de abstração** | Custo zero e privacidade; trocar por um provider em nuvem é uma variável de ambiente |
+| **LLM local com camada de abstração** | Custo zero e privacidade; trocar para um provider em nuvem é uma variável de ambiente |
 
-## 🗺 Roadmap
+## 🧩 Componentes
 
-| # | Etapa | Entregas | Status |
+### Agente (`src/agent/`, `src/tools/`)
+
+| Tool | Fonte | Altera dados? |
+|---|---|---|
+| `buscar_documentacao` | RAG híbrido | — |
+| `buscar_produto` · `detalhes_produto` · `consultar_compatibilidade` · `listar_por_categoria` | Grafo | — |
+| `consultar_preco_estoque` · `consultar_pedido` | API | — |
+| `criar_pedido` | API | ✅ exige aprovação humana |
+
+- **Nós do grafo:**
+  - `agente`: o LLM decide;
+  - `aprovacao`: `interrupt` pausa e espera o humano;
+  - `ferramentas`: executa e devolve as Observations.
+- **Memória da conversa:** checkpointer por `thread_id`.
+- **Erros:** viram mensagens que orientam o próximo passo (ex.: "SKU não existe, use buscar_produto"). Detalhes internos vão para o log, não para o LLM.
+- **Prompt de sistema versionado** (`agent-system/1.1.0`): política de ferramentas, regras anti-alucinação, ações sensíveis, segurança e formato com fontes.
+
+### RAG e grafo (`src/rag/`, `src/graph/`)
+- **Chunking** em duas fases: por cabeçalho Markdown e depois recursivo (800 caracteres, overlap de 100), com cabeçalho contextual no embedding.
+- **Busca:** vetorial (HNSW, cosseno) + full-text (Lucene, analisador `brazilian`), fundidas por RRF e expandidas pelo grafo (trechos vizinhos e produtos citados).
+- **Compatibilidade inferida** (soquete, tipo de memória, TDP, potência), sem arestas redundantes.
+
+### API (`api/`)
+
+| Método | Rota | Auth | Respostas |
 |---|---|---|---|
-| 1 | **Ambiente e camada de LLM** | Configuração tipada, factory de LLM e embeddings, Neo4j via Docker | ✅ Concluída |
-| 2 | **Knowledge Graph** | Modelagem do domínio, constraints, seed idempotente | ✅ Concluída |
-| 3 | **Pipeline de ingestão RAG** | Chunking, embeddings, índices vetorial e full-text, ligação chunk → produto | ✅ Concluída |
-| 4 | **Pipelines de busca e resposta** | Busca híbrida com RRF, expansão no grafo, respostas com citação, avaliação | ✅ Concluída |
-| 5 | **API REST** | Endpoints de produtos, estoque e pedidos com transações e validação | ⬜ Pendente |
-| 6 | **Agente ReAct** | Tools, prompt de sistema, loop LangGraph, CLI com trace, human-in-the-loop | ⬜ Pendente |
-| 7 | **Automação e documentação** | Subagent de segurança e skill de testes no Claude Code, documentação final | ⬜ Pendente |
+| GET | `/health` | — | 200 |
+| GET | `/produtos` (filtros e paginação) | — | 200 |
+| GET | `/produtos/{sku}` · `/produtos/{sku}/estoque` | — | 200, 404, 422 |
+| POST | `/pedidos` | `X-API-Key` | 201, 401, 404, 409, 422 |
+| GET | `/pedidos/{id}` | `X-API-Key` | 200, 401, 404 |
+| PATCH | `/pedidos/{id}/cancelar` | `X-API-Key` | 200, 401, 404, 409 |
 
-<sub>Legenda: ⬜ Pendente · 🟨 Em andamento · ✅ Concluída</sub>
+Camadas separadas:
+- `schemas` (contrato público);
+- `models` (armazenamento);
+- `services` (regras de negócio, sem HTTP);
+- `routes` (tradução HTTP).
+
+Dinheiro é guardado em centavos, e o preço fica congelado no item do pedido. Documentação interativa em `/docs`.
 
 ## 📁 Estrutura do projeto
 
 ```
 react-graph-agent/
+├── .claude/
+│   ├── agents/security-reviewer.md   # Subagent de revisão de segurança (somente leitura)
+│   └── skills/test-and-docs/         # Skill de geração de testes + atualização do README
+├── .github/workflows/ci.yml          # Lint, tipos e testes em Python 3.11 e 3.13
+├── api/                              # API REST (FastAPI): schemas, models, services, routes
 ├── data/
-│   ├── catalogo.json         # Catálogo de produtos (fonte única dos SKUs)
-│   ├── docs/                 # Base documental do RAG (políticas e guias técnicos)
-│   └── eval/                 # Golden set para avaliação do retrieval
-├── scripts/
-│   ├── smoke_llm.py          # Verifica LLM e embeddings
-│   ├── seed_graph.py         # Popula o grafo (idempotente)
-│   ├── ingest_docs.py        # Pipeline de ingestão (incremental)
-│   ├── ask_rag.py            # Pergunta -> resposta com fontes
-│   └── eval_retrieval.py     # hit@k e MRR por estratégia de busca
+│   ├── catalogo.json                 # Catálogo técnico (fonte única dos SKUs)
+│   ├── comercial.json                # Preço e estoque iniciais
+│   ├── docs/                         # Base documental do RAG
+│   └── eval/golden_set.jsonl         # Avaliação do retrieval
+├── scripts/                          # smoke, seed, ingestão, perguntas, avaliação, demo do agente
 ├── src/
-│   ├── config.py             # Configuração tipada (pydantic-settings)
-│   ├── llm.py                # Factory de LLM e embeddings
-│   ├── graph/                # Catálogo, cliente Neo4j, queries Cypher, seed, repositório
-│   ├── rag/                  # Loaders, chunking, ligação com produtos, ingestão, retriever, chain
-│   └── prompts/              # Templates de prompt versionados
-├── tests/                    # Testes unitários e de integração
-├── docker-compose.yml        # Neo4j
-└── pyproject.toml            # Dependências e configuração de ruff, mypy e pytest
+│   ├── agent/                        # Grafo ReAct, execução de turno, montagem das dependências
+│   ├── tools/                        # Tools de documentação, grafo e API
+│   ├── rag/                          # Loaders, chunking, ingestão, retriever, chain
+│   ├── graph/                        # Catálogo, cliente Neo4j, queries, seed, repositório
+│   ├── prompts/                      # Prompts versionados (agente e RAG)
+│   ├── cli.py                        # Chat interativo
+│   ├── config.py                     # Configuração tipada
+│   └── llm.py                        # Factory de LLM e embeddings
+├── tests/                            # Unitários (com dublês) e de integração
+├── docker-compose.yml
+└── pyproject.toml
 ```
-
-Nas próximas etapas entram `api/` (FastAPI), `src/tools/` e `src/agent/` (agente ReAct), `src/cli.py` (chat) e `.claude/` (subagent e skill).
 
 ## ▶ Como executar
 
@@ -180,7 +257,7 @@ cd react-graph-agent
 python -m venv .venv
 .venv\Scripts\Activate.ps1        # Windows (Linux/macOS: source .venv/bin/activate)
 pip install -e ".[dev]"
-cp .env.example .env              # defina NEO4J_PASSWORD e API_KEY
+cp .env.example .env              # defina NEO4J_PASSWORD e API_KEY (mínimo 16 caracteres)
 ```
 
 **2. Serviços**
@@ -197,41 +274,51 @@ python scripts/seed_graph.py      # grafo de produtos
 python scripts/ingest_docs.py     # chunks, embeddings e índices
 ```
 
-**4. Perguntar e avaliar**
+**4. API** (em outro terminal)
 ```bash
-python scripts/ask_rag.py "Qual o prazo de garantia de uma placa de vídeo?"
+uvicorn api.main:create_app --factory --reload    # Swagger em http://localhost:8000/docs
+```
+
+**5. Conversar com o agente**
+```bash
+python -m src.cli --verbose       # mostra Action/Observation; --pensar mostra o Thought
+python scripts/demo_agente.py     # roda os 6 cenários de validação
+```
+
+**Ferramentas avulsas do RAG**
+```bash
 python scripts/ask_rag.py --debug "A placa Prime B760M-A D4 aceita DDR5?"
 python scripts/eval_retrieval.py --detalhes
 ```
 
-O `--debug` mostra os trechos recuperados e a posição de cada um na busca vetorial e na full-text.
-
 | Variável (`.env`) | Padrão | Descrição |
 |---|---|---|
 | `LLM_PROVIDER` / `LLM_MODEL` | `ollama` / `qwen3:8b` | Provider e modelo de chat |
-| `EMBEDDING_MODEL` | `nomic-embed-text` | Modelo de embeddings (768 dimensões) |
-| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `800` / `100` | Tamanho máximo e sobreposição dos chunks (caracteres) |
-| `RETRIEVER_TOP_K` | `4` | Trechos enviados ao LLM |
-| `RETRIEVER_CANDIDATES` / `RRF_K` | `20` / `60` | Candidatos por busca e constante do RRF |
+| `AGENT_REASONING` | `true` | Modo *thinking* no agente (mais lento, encadeia tools com mais acerto) |
+| `AGENT_RECURSION_LIMIT` | `16` | Máximo de passos do agente por turno |
+| `EMBEDDING_MODEL` | `nomic-embed-text` | Embeddings (768 dimensões) |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `800` / `100` | Tamanho e sobreposição dos chunks |
+| `RETRIEVER_TOP_K` / `RRF_K` | `4` / `60` | Trechos enviados ao LLM e constante do RRF |
+| `API_BASE_URL` / `API_KEY` | `http://localhost:8000` / — | Endereço e chave da API |
 
 ## ✅ Qualidade e avaliação
 
 ```bash
-pytest                                           # unitários (sem Neo4j/Ollama)
+pytest                                           # unitários (sem Neo4j/Ollama), como no CI
 pytest -m "integration or not integration"       # todos, incluindo integração
-ruff check . && mypy src scripts                 # lint e tipos (strict)
+ruff check . && mypy src scripts api             # lint e tipos (strict)
 ```
 
-**Estratégia de testes:**
-- **Unitários**, sem dependência de infraestrutura, com dublês (cliente Neo4j, embeddings e LLM falsos):
-  - validação do catálogo e chunking (tamanho, seção, overlap, determinismo);
-  - detecção de produtos no texto, fusão RRF e escape de consultas full-text;
-  - template de prompt, extração de fontes e escape do contexto contra injeção.
-- **Integração** (marcados à parte): idempotência do seed e da ingestão, regras de compatibilidade e busca híbrida reais.
-- **Situação atual:** 65 testes (60 unitários + 5 de integração), cobertura de ~93% em `src/`, `ruff` e `mypy --strict` sem erros.
-- **Próximas etapas:** API com banco em memória e agente testado com LLM roteirizado, para validar o fluxo ReAct de forma determinística.
+### Testes
+- **121 testes** (116 unitários + 5 de integração), cobertura de **~90%** em `src/` e `api/`. Os unitários rodam no CI a cada push.
+- **Agente testado sem LLM real:** um modelo roteirizado devolve `tool_calls` pré-definidos. Isso valida de forma determinística:
+  - o ciclo ReAct, o limite de recursão e a memória por conversa;
+  - a guarda de encadeamento e a conversão de erros em Observation;
+  - que **nada é executado antes da aprovação humana**.
+- **API:** um banco SQLite em memória novo por teste. Cobre a atomicidade do pedido (um item falha → nada é debitado), não vender além do estoque, 401/404/409/422 e o cancelamento que devolve o estoque uma única vez.
+- **Contrato tool ↔ API:** as tools falam com a API real em memória, porque o `TestClient` é injetado como cliente HTTP.
 
-**Avaliação do retrieval:** golden set com 22 perguntas em linguagem de cliente. Um acerto exige o documento **e** a seção corretos.
+### Retrieval (golden set com 22 perguntas; acerto = documento **e** seção corretos)
 
 | Estratégia | hit@1 | hit@3 | hit@5 | MRR |
 |---|---|---|---|---|
@@ -239,21 +326,84 @@ ruff check . && mypy src scripts                 # lint e tipos (strict)
 | Full-text (BM25, analisador português) | 77% | 95% | 100% | 0,852 |
 | **Híbrida (RRF)** | **77%** | **100%** | **100%** | **0,879** |
 
-> Como o LLM recebe os 4 primeiros trechos, o hit@3 é a métrica mais relevante: com a busca híbrida, o trecho certo chegou ao contexto em todas as perguntas.
->
-> **Limitações:** o golden set é pequeno e foi escrito à mão. Uma pergunta com vocabulário diferente do documento ("esquentando" × "superaquecimento") só é resolvida por um trecho secundário. Reranker e reescrita de consulta estão entre as melhorias futuras.
+> O LLM recebe os 4 primeiros trechos. Com a busca híbrida, o trecho certo chegou ao contexto em todas as perguntas.
+
+### Agente (6 cenários com o LLM real, `scripts/demo_agente.py`)
+
+Configuração final (prompt `agent-system/1.1.0` + modo thinking + guarda de encadeamento):
+
+| # | Cenário | Ferramentas chamadas | Resultado |
+|---|---|---|---|
+| 1 | Política (documentação) | `buscar_documentacao` | ✅ Resposta correta, com 3 fontes reais (arquivo § seção) |
+| 2 | Compatibilidade (grafo) | `buscar_produto` → `consultar_compatibilidade` | ⚠️ Lista correta, mas o modelo acrescentou uma nota errada por conta própria |
+| 3 | Preço e estoque (API) | `buscar_produto` → `consultar_preco_estoque` | ✅ |
+| 4 | Combinada (grafo + API) | `buscar_produto` → `consultar_compatibilidade` → `consultar_preco_estoque` ×2 | ✅ Indicou a memória disponível e avisou que a outra está esgotada |
+| 5 | Fora do escopo | nenhuma | ✅ Recusou |
+| 6 | Pedido | `buscar_produto` → `consultar_preco_estoque` → `criar_pedido` | ✅ Pausou para aprovação. Recusado: nada foi executado. Aprovado: pedido #1 criado (R$ 229,90) |
+
+Como cada mudança afetou o resultado (mesmos 6 cenários):
+
+| Versão | Corretos | O que mudou e por quê |
+|---|---|---|
+| Prompt 1.0.0, sem thinking | 3/6 | Respondia sobre políticas **sem consultar** a documentação; chamava ferramentas em paralelo **adivinhando SKUs** |
+| Prompt 1.1.0, sem thinking | 2/6 | Só o prompt não bastou: chegou a afirmar estoque **sem chamar a API** |
+| + guarda no código + thinking | 5/6 | Ferramentas diferentes no mesmo passo passam a rodar uma por vez; com raciocínio, o encadeamento ficou correto |
+| + regra "não contradizer ferramentas" | 5/6 + 1 parcial | Reduziu, mas não eliminou, o enfeite com conhecimento próprio (limitação do modelo 8B) |
 
 ## 🔐 Segurança
 
-**Implementado:**
-- Queries Cypher **parametrizadas e pré-definidas**: o LLM nunca escreve Cypher. Consultas rodam em transações de **leitura**
-- Contexto recuperado **delimitado em XML e escapado**: um documento não consegue "fechar" o bloco de dados e injetar instruções
-- **Fontes extraídas dos metadados**, nunca do texto do modelo, de modo que ele não consegue inventar uma referência
-- Segredos apenas no `.env` (fora do versionamento) e tipados como `SecretStr`, para não vazarem em logs
+- **Cypher pré-definido e parametrizado:** o LLM nunca escreve consultas, e as tools leem em transações **read-only**.
+- **Aprovação humana obrigatória** para `criar_pedido`, garantida pelo grafo e não pelo prompt.
+- **Contexto do RAG escapado e delimitado:** um documento não consegue "fechar" o bloco de dados e injetar instruções.
+- **Fontes tiradas dos metadados,** nunca do texto do modelo.
+- **API:**
+  - leitura de pedidos e rotas de escrita exigem `X-API-Key`, comparada com `secrets.compare_digest` em bytes;
+  - estoque debitado e pedido cancelado com UPDATE condicional, sem *race condition*;
+  - o banco tem `CHECK (estoque >= 0)`.
+- **Erros internos** vão para o log; o LLM recebe uma mensagem genérica, sem host nem stack.
+- **Segredos** ficam só no `.env`, tipados como `SecretStr`. Uma chave fraca ou de exemplo é recusada na inicialização.
+- **Limites:** número de passos do agente e timeouts nas chamadas HTTP.
 
-**Próximas etapas:**
-- **Confirmação humana** antes de criar pedidos; rotas de escrita protegidas por API key
-- Limite de iterações do agente e timeouts nas chamadas HTTP
+> A revisão feita com o subagent `security-reviewer` encontrou 6 problemas (2 médios, 4 baixos), todos corrigidos e cobertos por testes.
+
+## 🤖 Automação com Claude Code
+
+O diretório `.claude/` versiona automações de engenharia: quem clonar o repositório herda o mesmo processo.
+
+| | `security-reviewer` (subagent) | `test-and-docs` (skill) |
+|---|---|---|
+| Contexto | Isolado | Conversa principal |
+| Permissões | Somente leitura (`Read`, `Grep`, `Glob`) | As da sessão (edita arquivos) |
+| Função | Audita injeção, tools sem aprovação, rotas sem autenticação, segredos e prompt injection | Gera testes no padrão do projeto, roda pytest/ruff/mypy e atualiza o README com números reais |
+| Saída | Tabela por severidade com `arquivo:linha` e correção | Testes novos + README atualizado |
+
+## 🗺 Roadmap
+
+| # | Etapa | Entregas | Status |
+|---|---|---|---|
+| 1 | **Ambiente e camada de LLM** | Configuração tipada, factory de LLM e embeddings, Neo4j via Docker | ✅ Concluída |
+| 2 | **Knowledge Graph** | Modelagem do domínio, constraints, seed idempotente | ✅ Concluída |
+| 3 | **Pipeline de ingestão RAG** | Chunking, embeddings, índices vetorial e full-text, ligação chunk → produto | ✅ Concluída |
+| 4 | **Pipelines de busca e resposta** | Busca híbrida com RRF, expansão no grafo, respostas com citação, avaliação | ✅ Concluída |
+| 5 | **API REST** | Endpoints de produtos, estoque e pedidos com transações e validação | ✅ Concluída |
+| 6 | **Agente ReAct** | Tools, prompt de sistema, loop LangGraph, CLI com trace, human-in-the-loop | ✅ Concluída |
+| 7 | **Automação e documentação** | Subagent de segurança, skill de testes, CI e documentação final | ✅ Concluída |
+
+## 🚧 Limitações e próximos passos
+
+**Limitações conhecidas (observadas nos testes com o LLM real)**
+- Um modelo de 8B quantizado às vezes **enfeita** uma resposta correta com conhecimento próprio (ex.: chamou o Ryzen 7000 de "série 5000"), mesmo com uma regra explícita contra isso.
+- O modo *thinking* é necessário para um bom encadeamento de ferramentas, mas leva cada resposta de ~8 s para ~30 a 60 s na GPU usada (RX 7600).
+- Golden set pequeno e escrito à mão; a avaliação do agente é por cenários, não estatística.
+- A ligação chunk → produto é por casamento de texto e não reconhece menções indiretas.
+
+**Próximos passos**
+- [ ] Verificação automática de fundamentação: comparar números da resposta com as Observations
+- [ ] Reranker (cross-encoder) após o RRF e reescrita de consulta
+- [ ] Mostrar preço e total na tela de aprovação do pedido
+- [ ] Checkpointer persistente (SQLite/Postgres) e pedidos vinculados a clientes
+- [ ] Observabilidade (LangSmith/OpenTelemetry) e avaliação estatística do agente
+- [ ] Interface web
 
 ## 👤 Autoria
 
