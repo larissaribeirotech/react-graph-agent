@@ -1,0 +1,39 @@
+{
+  "_comentario": "Dados comerciais iniciais da API (preço em centavos e estoque). Valores ilustrativos. Os SKUs devem existir em catalogo.json.",
+  "produtos": {
+    "CPU-AMD-R5-7600":     {"preco_centavos": 119990, "estoque": 14},
+    "CPU-AMD-R7-7700X":    {"preco_centavos": 179990, "estoque": 8},
+    "CPU-AMD-R9-7900X":    {"preco_centavos": 259990, "estoque": 3},
+    "CPU-AMD-R5-5600":     {"preco_centavos": 69990,  "estoque": 25},
+    "CPU-AMD-R7-5700X":    {"preco_centavos": 99990,  "estoque": 0},
+    "CPU-INT-I5-13400F":   {"preco_centavos": 109990, "estoque": 11},
+    "CPU-INT-I7-14700K":   {"preco_centavos": 249990, "estoque": 4},
+
+    "MB-ASUS-B650-TUF":    {"preco_centavos": 159990, "estoque": 6},
+    "MB-GIGA-B650-AORUS":  {"preco_centavos": 179990, "estoque": 2},
+    "MB-MSI-B550-TOMAHAWK":{"preco_centavos": 109990, "estoque": 9},
+    "MB-ASUS-B760M-D4":    {"preco_centavos": 89990,  "estoque": 7},
+    "MB-MSI-Z790-PRO":     {"preco_centavos": 219990, "estoque": 0},
+
+    "RAM-KING-D5-16G":     {"preco_centavos": 39990,  "estoque": 0},
+    "RAM-CORS-D5-32G":     {"preco_centavos": 79990,  "estoque": 12},
+    "RAM-KING-D4-16G":     {"preco_centavos": 24990,  "estoque": 30},
+    "RAM-CORS-D4-16G":     {"preco_centavos": 27990,  "estoque": 18},
+
+    "GPU-GIGA-RTX4060":    {"preco_centavos": 199990, "estoque": 10},
+    "GPU-ASUS-RTX4070S":   {"preco_centavos": 429990, "estoque": 3},
+    "GPU-SAPP-RX7600":     {"preco_centavos": 179990, "estoque": 5},
+    "GPU-XFX-RX7800XT":    {"preco_centavos": 379990, "estoque": 2},
+
+    "COOL-DEEP-AK400":     {"preco_centavos": 22990,  "estoque": 20},
+    "COOL-CM-212":         {"preco_centavos": 19990,  "estoque": 15},
+    "COOL-NOCT-D15":       {"preco_centavos": 69990,  "estoque": 4},
+
+    "PSU-CORS-CV550":      {"preco_centavos": 32990,  "estoque": 16},
+    "PSU-MSI-A650BN":      {"preco_centavos": 39990,  "estoque": 9},
+    "PSU-CORS-RM750E":     {"preco_centavos": 69990,  "estoque": 6},
+
+    "SSD-KING-NV2-1T":     {"preco_centavos": 39990,  "estoque": 22},
+    "SSD-SAMS-980-1T":     {"preco_centavos": 49990,  "estoque": 0}
+  }
+}
