@@ -38,7 +38,7 @@ class FakeEmbeddings(Embeddings):
 
 def make_settings(**overrides: Any) -> Settings:
     """Settings isolado do .env real, com o mínimo obrigatório preenchido."""
-    base: dict[str, Any] = {"neo4j_password": "test-pass", "api_key": "test-key"}
+    base: dict[str, Any] = {"neo4j_password": "test-pass", "api_key": "chave-de-teste-123456"}
     base.update(overrides)
     return Settings(_env_file=None, **base)  # type: ignore[call-arg]
 

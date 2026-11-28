@@ -47,9 +47,16 @@ class Settings(BaseSettings):
     rrf_k: int = Field(default=60, ge=1)
     retriever_incluir_vizinhos: bool = True
 
-    # ---------- API de negócio (Etapa 5) ----------
+    # ---------- API de negócio ----------
     api_base_url: str = "http://localhost:8000"
     api_key: SecretStr
+    api_database_url: str = "sqlite:///data/loja.db"
+    api_timeout_segundos: float = Field(default=10.0, gt=0)
+
+    # ---------- Agente ----------
+    agent_recursion_limit: int = Field(default=16, ge=4, le=50)
+    # Modo "thinking" no agente: mais lento, mas planeja muito melhor o encadeamento de tools.
+    agent_reasoning: bool = True
 
     @model_validator(mode="after")
     def _validar_relacoes(self) -> "Settings":
@@ -58,6 +65,12 @@ class Settings(BaseSettings):
             raise ValueError("CHUNK_OVERLAP deve ser menor que CHUNK_SIZE")
         if self.retriever_top_k > self.retriever_candidates:
             raise ValueError("RETRIEVER_TOP_K não pode ser maior que RETRIEVER_CANDIDATES")
+        chave = self.api_key.get_secret_value()
+        if len(chave) < 16 or chave.startswith("troque-"):
+            raise ValueError(
+                "API_KEY fraca: use pelo menos 16 caracteres e troque o valor de exemplo. "
+                'Gere uma com: python -c "import secrets; print(secrets.token_urlsafe(32))"'
+            )
         return self
 
 

@@ -36,6 +36,12 @@ def test_overlap_maior_que_chunk_e_rejeitado() -> None:
         make_settings(chunk_size=200, chunk_overlap=200)
 
 
+@pytest.mark.parametrize("chave", ["curta", "troque-esta-chave-de-exemplo"])
+def test_api_key_fraca_ou_de_exemplo_e_rejeitada(chave: str) -> None:
+    with pytest.raises(ValidationError, match="API_KEY fraca"):
+        make_settings(api_key=chave)
+
+
 def test_senha_nao_vaza_em_repr() -> None:
     s = make_settings(neo4j_password="super-secreta")
     assert "super-secreta" not in repr(s)
